@@ -1,0 +1,11 @@
+schemaVersion: "1"
+name: notes-shell
+agent: shell
+workspace: .
+
+kits:
+  - ./.sbx/dev-tools
+
+ports:
+  - sandbox: 5173
+    host: 5173

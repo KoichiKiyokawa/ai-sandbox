@@ -1,0 +1,20 @@
+schemaVersion: "2"
+kind: mixin
+name: dev-tools
+
+requires:
+  agent: shell
+
+permissions:
+  network:
+    allow:
+      - archive.ubuntu.com
+      - ports.ubuntu.com
+      - security.ubuntu.com
+
+setup:
+  install:
+    - command: >-
+        apt-get update &&
+        apt-get install -y --no-install-recommends gh just &&
+        rm -rf /var/lib/apt/lists/*

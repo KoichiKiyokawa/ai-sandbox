@@ -40,7 +40,7 @@ TASK_ROUTER_LISTEN=127.0.0.1:8080 bash scripts/task-hosts.sh
 
 プロキシはループバックでのみ待ち受け、転送先もループバックのHTTPに限定しています。未知のホストは404、起動していないSandboxへの転送は502です。HTTPSは提供しません。
 
-HTTP APIとViteのWebSocketを同じ経路で転送します。ソースの自動反映には、各Sandbox内で`make sandbox-dev`を起動してください。Viteは既定で`.localhost`のHostを許可するため、`allowedHosts: true`は不要です。[Vite公式ドキュメント](https://vite.dev/config/server-options.html)
+HTTP APIとViteのWebSocketを同じ経路で転送します。ソースの自動反映には、各Sandbox内で`just sandbox-dev`を起動してください。Viteは既定で`.localhost`のHostを許可するため、`allowedHosts: true`は不要です。[Vite公式ドキュメント](https://vite.dev/config/server-options.html)
 
 ## 確認
 

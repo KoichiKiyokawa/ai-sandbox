@@ -39,48 +39,19 @@ sbx policy init balanced
 
 この作業環境ではHomebrewがsbxのCask定義を読み込めなかったため、公式v0.43.0のDMGを取得し、SHA-256を照合して手動導入しました。実体は`~/.local/share/docker-sbx/0.43.0/`、実行用リンクは`~/.local/bin/sbx`です。PATHに含まれない場合は`~/.local/bin/sbx`を直接使用してください。
 
-## 2. Codexと連携する（ホスト）
+## 2. シェルを起動する（ホスト）
 
-DockerへのログインとOpenAIへの認証は別です。CodexはChatGPTアカウントまたはAPIキーで利用できます。[OpenAI公式の認証説明](https://developers.openai.com/codex/auth/)
-
-ChatGPTアカウントで認証する場合:
-
-```sh
-sbx secret set openai --oauth
-```
-
-APIキーを使用する場合は、次の対話入力で登録してください。
-
-```sh
-sbx secret set openai
-```
-
-認証はホスト側で行います。ホストの`~/.codex/auth.json`をSandboxやプロジェクトにコピーする必要はありません。[Docker公式のCodex連携説明](https://docs.docker.com/ai/sandboxes/agents/codex/)
-
-リポジトリのルートから次を実行します。
+`sbxenv.yaml`にSandbox名、組み込みの`shell`、共有する作業ディレクトリ、開発ツールKit、公開ポートを定義しています。`shell`はエージェント実行ファイルを含まず、起動時に`bash -l`を実行します。ローカルKitはSandbox作成時に`gh`と`just`を導入します。最初に適用内容を確認し、その後Sandboxを作成または再開します。`sbx env`、環境ファイル、Kitの形式は実験的機能です。
 
 ```sh
 cd docker-sbx
-sbx run --name notes-codex-oauth --publish 5173:5173 codex .
+sbx env plan
+sbx env run
 ```
 
 この`docker-sbx/`だけを作業ディレクトリとして共有します。Sandbox内の編集はホスト側の同じファイルに反映されます。ホスト側のユーザー設定は自動では共有されないため、このプロジェクトには作業手順を記載した`AGENTS.md`を含めています。
 
-この環境では、OpenAI認証を登録する前に作成した`notes-codex`にはOAuth用の接続設定が入りませんでした。認証登録後に`notes-codex-oauth`を新規作成し、モデル応答を確認しています。旧`notes-codex`はDBを保持して停止しています。新しいSandboxのDBは別のボリュームです。認証はSandbox作成前に登録してください。
-
-起動したCodexへの指示例:
-
-```text
-README.mdとAGENTS.mdを読んでください。
-make sandbox-upで起動し、make checkを実行してください。
-http://localhost:5173/api/notesでメモの登録と一覧取得を確認してください。
-DBの既存データは削除しないでください。
-最後に変更ファイルと検証結果を報告してください。
-```
-
-DockerのCodexテンプレートは既定でCodexの承認待ちと内部Sandboxを無効化し、Docker SandboxesのVMを隔離境界として使用します。上のコマンドで共有するディレクトリは書き込み可能です。[起動時の既定設定](https://docs.docker.com/ai/sandboxes/agents/codex/)
-
-ホストで動いているCodex AppやCLIの既存セッションが、この操作によってSandboxへ移動するわけではありません。`sbx run`でSandbox内に別のCodex CLIセッションを起動します。変更はホスト側のGitで確認できます。
+`sbxenv.yaml`の`workspace: .`で共有するこのディレクトリは書き込み可能です。[Shellの説明](https://docs.docker.com/ai/sandboxes/agents/shell/)
 
 ```sh
 # ホスト側で実行
@@ -90,55 +61,55 @@ git status --short
 
 ## 3. アプリを起動する（Sandbox内）
 
-Codexに実行させるか、ホストの別ターミナルからシェルを開きます。
+`sbx env run`で開いたシェルを使います。別のターミナルから接続する場合は次を実行します。
 
 ```sh
 # ホスト側。docker-sbx/にいる状態で実行
-sbx exec -it -w "$PWD" notes-codex-oauth bash
+sbx exec -it -w "$PWD" notes-shell bash
 ```
 
 Sandbox内で:
 
 ```sh
-make sandbox-up
-make check
+just sandbox-up
+just check
 ```
 
-ホストのブラウザーで <http://localhost:5173> を開いてください。`make sandbox-up`はComposeの公開先をSandbox内の`0.0.0.0`に設定します。Sandboxのポートをホストに転送するには、この設定が必要です。ホスト側の公開はsbxによってループバックに限定されます。[ポート転送の説明](https://docs.docker.com/ai/sandboxes/workflows/development/)
+ローカルKitが`gh`と`just`を提供します。ホストのブラウザーで <http://localhost:5173> を開いてください。`just sandbox-up`はComposeの公開先をSandbox内の`0.0.0.0`に設定します。Sandboxのポートをホストに転送するには、この設定が必要です。ホスト側の公開はsbxによってループバックに限定されます。[ポート転送の説明](https://docs.docker.com/ai/sandboxes/workflows/development/)
 
 ソース変更を反映しながら開発する場合:
 
 ```sh
 # Sandbox内で実行。前面で動作します。
-make sandbox-dev
+just sandbox-dev
 ```
 
-ReactのソースはCompose Watchで同期し、Viteが更新します。Goの変更はAPIイメージを再ビルドします。`make sandbox-up`だけではファイル変更を監視しないため、変更後は再実行してください。
+ReactのソースはCompose Watchで同期し、Viteが更新します。Goの変更はAPIイメージを再ビルドします。`just sandbox-up`だけではファイル変更を監視しないため、変更後は再実行してください。
 
 ## 4. 再接続・状態確認・終了（ホスト）
 
 ```sh
 sbx ls
-sbx run --name notes-codex-oauth
-sbx ports notes-codex-oauth
+sbx env run
+sbx ports notes-shell
 
 # 既存Sandboxに公開ポートを追加する場合
-sbx ports notes-codex-oauth --publish 5173:5173
+sbx ports notes-shell --publish 5173:5173
 
 # docker-sbx/にいる状態で、Sandbox内のサービスを確認
-sbx exec -w "$PWD" notes-codex-oauth docker compose ps
-sbx exec -w "$PWD" notes-codex-oauth docker compose logs --tail=100
+sbx exec -w "$PWD" notes-shell docker compose ps
+sbx exec -w "$PWD" notes-shell docker compose logs --tail=100
 
 # アプリのコンテナだけを停止・削除。DBボリュームは保持します。
-sbx exec -w "$PWD" notes-codex-oauth docker compose down
+sbx exec -w "$PWD" notes-shell docker compose down
 
 # Sandboxを停止。再開時はsbx runまたはsbx execを使用します。
-sbx stop notes-codex-oauth
+sbx stop notes-shell
 ```
 
-3サービスには`restart: unless-stopped`を設定しています。Sandboxを再開するとサービスも復帰します。`docker compose down`でアプリを停止・削除した場合は、Sandbox内で`make sandbox-up`を再実行してください。
+3サービスには`restart: unless-stopped`を設定しています。Sandboxを再開するとサービスも復帰します。`docker compose down`でアプリを停止・削除した場合は、Sandbox内で`just sandbox-up`を再実行してください。
 
-Sandboxを削除する場合は`sbx rm notes-codex-oauth`です。Sandbox内のMySQLボリュームも削除されます。共有したホスト側ソースは残ります。
+Sandboxを削除する場合は`sbx rm notes-shell`です。Sandbox内のMySQLボリュームも削除されます。共有したホスト側ソースは残ります。
 
 ## 通常のDocker Composeで試す場合
 
@@ -146,17 +117,17 @@ Docker Desktopなど、ホストのDockerエンジンを起動してください
 
 ```sh
 cd docker-sbx
-make up
-make check
+just up
+just check
 ```
 
-<http://localhost:5173> を開きます。変更を監視する場合は`make dev`、停止は`make down`です。
+<http://localhost:5173> を開きます。変更を監視する場合は`just dev`、停止は`just down`です。
 
 ホスト側ComposeとSandbox側ComposeのDBは別です。両方を同時に起動する場合はホストのポートを分けてください。
 
 ```sh
 # 通常のComposeを別ポートで起動
-FRONTEND_PORT=5174 make up
+FRONTEND_PORT=5174 just up
 ```
 
 ## API
@@ -205,7 +176,7 @@ docker compose exec db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" 
 ```
 
 - `Not authenticated to Docker`: ホストで`sbx login`を完了してください。
-- 画面に接続できない: `sbx ports notes-codex-oauth`とSandbox内の`docker compose ps`を確認し、`make sandbox-up`で起動してください。
+- 画面に接続できない: `sbx ports notes-shell`とSandbox内の`docker compose ps`を確認し、`just sandbox-up`で起動してください。
 - Sandbox内のコンテナは、ホストの`docker ps`には表示されません。
 - 初回起動はイメージ取得・Goビルド・MySQL初期化に時間がかかります。
 - `db/init.sql`はDBの初回作成時のみ実行されます。既存DBへの変更はSQLで適用してください。
