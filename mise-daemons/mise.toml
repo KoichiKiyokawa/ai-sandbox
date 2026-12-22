@@ -8,19 +8,29 @@ pitchfork = "2"
 [daemons_settings]
 namespace = "mise-daemons"
 
-# --- サービスプリセット: DATABASE_URL / PG* / REDIS_URL を自動で export する ---
+# --- サービスプリセット ---
+# プリセットは接続情報の環境変数を mise が自動で export する（[env] には書いていない）。
+# 渡る先: mise run / mise x / デーモン自身 / mise を有効化したシェル。中身は `mise env` で確認できる。
+# 値は port と options から組み立てられ、worktree ごとのポートに自動で追従する。
+# [env] に同名の変数を書くと、そちらが優先される。
+
+# export: DATABASE_URL, PGHOST, PGPORT, PGUSER, PGDATABASE
+#   例) DATABASE_URL=postgresql://postgres@127.0.0.1:5432/app
 [daemons.postgres]
 preset = "postgres"
 version = "18.7"
 port = "auto" # main checkout は 5432、linked worktree はパス由来のオフセット付き
 options.database = "app"
 
+# export: REDIS_URL
+#   例) REDIS_URL=redis://127.0.0.1:6379
 [daemons.redis]
 preset = "redis"
 version = "8.12.2"
 port = "auto"
 
-# --- 自作デーモン: 解決済みポートは API_PORT で渡ってくる ---
+# --- 自作デーモン ---
+# export: API_PORT（デーモン名から自動生成。main checkout は 4000）
 [daemons.api]
 depends = ["postgres", "redis"]
 # init は起動・再起動のたびに走るので冪等にしておく
