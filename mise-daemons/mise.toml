@@ -1,0 +1,49 @@
+[settings]
+experimental = true
+
+[tools]
+go = "1.27"
+pitchfork = "2"
+
+[daemons_settings]
+namespace = "mise-daemons"
+
+# --- サービスプリセット: DATABASE_URL / PG* / REDIS_URL を自動で export する ---
+[daemons.postgres]
+preset = "postgres"
+version = "18.7"
+port = "auto" # main checkout は 5432、linked worktree はパス由来のオフセット付き
+options.database = "app"
+
+[daemons.redis]
+preset = "redis"
+version = "8.12.2"
+port = "auto"
+
+# --- 自作デーモン: 解決済みポートは API_PORT で渡ってくる ---
+[daemons.api]
+depends = ["postgres", "redis"]
+# init は起動・再起動のたびに走るので冪等にしておく
+init = [
+  "psql -v ON_ERROR_STOP=1 -q -f db/schema.sql",
+  "go build -o .bin/api ./api",
+]
+run = "exec .bin/api"
+port = { auto = true, base = 4000 }
+ready_cmd = { run = "curl -fsS http://127.0.0.1:$API_PORT/health", timeout = "2m" }
+proxy = false # pitchfork の HTTP プロキシは使わない
+
+[daemon_groups]
+default = ["postgres", "redis", "api"]
+infra = ["postgres", "redis"]
+
+[tasks.hit]
+description = "必要なデーモンを起動してから API を叩く"
+daemons = "api"
+run = "curl -fsS http://127.0.0.1:$API_PORT/"
+
+[tasks.psql]
+description = "このチェックアウトの DB に psql で接続"
+daemons = "postgres"
+raw = true
+run = "psql"
