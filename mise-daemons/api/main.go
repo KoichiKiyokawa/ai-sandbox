@@ -74,8 +74,27 @@ func main() {
 	})
 
 	addr := "127.0.0.1:" + os.Getenv("API_PORT")
-	log.Printf("listening on %s", addr)
-	log.Fatal(http.ListenAndServe(addr, nil))
+	log.Printf("listening on %s (cors origin %q)", addr, os.Getenv("CORS_ORIGIN"))
+	log.Fatal(http.ListenAndServe(addr, cors(os.Getenv("CORS_ORIGIN"), http.DefaultServeMux)))
+}
+
+// cors lets the web app at origin call this API from the browser.
+// An empty origin allows no cross-origin requests.
+func cors(origin string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if origin != "" && r.Header.Get("Origin") == origin {
+			h := w.Header()
+			h.Set("Access-Control-Allow-Origin", origin)
+			h.Set("Access-Control-Allow-Methods", "GET, POST")
+			h.Set("Access-Control-Allow-Headers", "Content-Type")
+			h.Add("Vary", "Origin")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func writeCounts(w http.ResponseWriter, pgHits, redisHits int64) {

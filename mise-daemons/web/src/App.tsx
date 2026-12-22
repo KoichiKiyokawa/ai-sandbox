@@ -9,8 +9,11 @@ type Counts = {
   redis_hits: number;
 };
 
+// ビルド時に埋め込まれる。開発中は mise.toml の [env] が API_PORT から組み立てる
+const API_URL = import.meta.env.VITE_API_URL;
+
 async function request(path: string, init?: RequestInit): Promise<Counts> {
-  const res = await fetch(`/api${path}`, init);
+  const res = await fetch(`${API_URL}${path}`, init);
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return res.json();
 }

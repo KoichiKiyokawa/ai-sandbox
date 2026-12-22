@@ -31,7 +31,12 @@ stop / start してもデータは残ります。
   `init` は起動のたびに走るので冪等にしておく
 - Go のコードを変えたら `mise daemons restart api`。web は HMR で反映される
 - `web` は Solid 2 の start mode（`@solidjs/vite-plugin` の `start: true`）を Vite+ (`vp dev`) で動かす。
-  エントリや `index.html` はプラグインが用意する。`/api/*` は `API_PORT` へプロキシされる
+  エントリや `index.html` はプラグインが用意する
+- web はブラウザから `VITE_API_URL` の API を直接呼び、api は `CORS_ORIGIN` を許可する。
+  どちらも `mise.toml` の `[env]` がポートから組み立てる。本番はビルド時に `VITE_API_URL`、
+  api の起動時に `CORS_ORIGIN` を渡すだけでよい。
+  `mise x` / `mise run` の中では `[env]` がシェルの値を上書きするので、本番用は mise の外で渡すか
+  `mise x -- sh -c 'VITE_API_URL=https://api.example.com pnpm exec vp build'` のように後から渡す
 - web のパッケージ管理は pnpm。`vite-plus` は `web/package.json` の devDependencies にあり、
   `vite` を Vite+ 版に差し替える指定は `web/pnpm-workspace.yaml` の catalog / overrides にある
 
