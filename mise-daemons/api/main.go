@@ -41,11 +41,27 @@ func main() {
 		w.Write([]byte("ok\n"))
 	})
 
-	http.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+	// GET /counts reads both counters without changing them.
+	http.HandleFunc("GET /counts", func(w http.ResponseWriter, r *http.Request) {
 		var pgHits int64
-		err := db.QueryRow(r.Context(),
-			"UPDATE counter SET n = n + 1 WHERE id = 1 RETURNING n").Scan(&pgHits)
-		if err != nil {
+		if err := db.QueryRow(r.Context(),
+			"SELECT n FROM counter WHERE id = 1").Scan(&pgHits); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		redisHits, err := rdb.Get(r.Context(), "hits").Int64()
+		if err != nil && err != redis.Nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeCounts(w, pgHits, redisHits)
+	})
+
+	// POST /hits increments both counters and returns the new values.
+	http.HandleFunc("POST /hits", func(w http.ResponseWriter, r *http.Request) {
+		var pgHits int64
+		if err := db.QueryRow(r.Context(),
+			"UPDATE counter SET n = n + 1 WHERE id = 1 RETURNING n").Scan(&pgHits); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -54,17 +70,21 @@ func main() {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{
-			"api_port":      os.Getenv("API_PORT"),
-			"pg_port":       os.Getenv("PGPORT"),
-			"redis_url":     os.Getenv("REDIS_URL"),
-			"postgres_hits": pgHits,
-			"redis_hits":    redisHits,
-		})
+		writeCounts(w, pgHits, redisHits)
 	})
 
 	addr := "127.0.0.1:" + os.Getenv("API_PORT")
 	log.Printf("listening on %s", addr)
 	log.Fatal(http.ListenAndServe(addr, nil))
+}
+
+func writeCounts(w http.ResponseWriter, pgHits, redisHits int64) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"api_port":      os.Getenv("API_PORT"),
+		"pg_port":       os.Getenv("PGPORT"),
+		"redis_url":     os.Getenv("REDIS_URL"),
+		"postgres_hits": pgHits,
+		"redis_hits":    redisHits,
+	})
 }

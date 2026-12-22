@@ -4,6 +4,9 @@ experimental = true
 [tools]
 go = "1.27"
 pitchfork = "2"
+node = "26.15.1"
+pnpm = "12.30.1"
+# vp (vite-plus) は web/package.json の devDependencies で管理する
 
 [daemons_settings]
 namespace = "mise-daemons"
@@ -35,22 +38,40 @@ port = "auto"
 depends = ["postgres", "redis"]
 # init は起動・再起動のたびに走るので冪等にしておく
 init = [
+  "cd api",
   "psql -v ON_ERROR_STOP=1 -q -f db/schema.sql",
-  "go build -o .bin/api ./api",
+  "go build -o ../.bin/api .",
 ]
-run = "exec .bin/api"
+run = "exec ../.bin/api"
 port = { auto = true, base = 4000 }
 ready_cmd = { run = "curl -fsS http://127.0.0.1:$API_PORT/health", timeout = "2m" }
 proxy = false # pitchfork の HTTP プロキシは使わない
 
+# Solid 2 (start mode) + Vite+ の dev サーバー。/api/* を API_PORT へプロキシする
+# export: WEB_PORT（main checkout は 5173）
+[daemons.web]
+depends = ["api"]
+init = ["cd web", "pnpm install --frozen-lockfile"]
+run = "exec pnpm exec vp dev --host 127.0.0.1 --port $WEB_PORT --strictPort"
+port = { auto = true, base = 5173 }
+ready_cmd = { run = "curl -fsS -o /dev/null http://127.0.0.1:$WEB_PORT/", timeout = "2m" }
+proxy = false
+
 [daemon_groups]
-default = ["postgres", "redis", "api"]
+default = ["postgres", "redis", "api", "web"]
 infra = ["postgres", "redis"]
 
 [tasks.hit]
 description = "必要なデーモンを起動してから API を叩く"
 daemons = "api"
-run = "curl -fsS http://127.0.0.1:$API_PORT/"
+run = "curl -fsS -X POST http://127.0.0.1:$API_PORT/hits"
+
+[tasks.check]
+description = "Go と web の静的チェック"
+run = [
+  "cd api && go vet ./...",
+  "cd web && pnpm exec vp check",
+]
 
 [tasks.psql]
 description = "このチェックアウトの DB に psql で接続"
