@@ -5,7 +5,7 @@ experimental = true
 go = "1.27"
 pitchfork = "2"
 node = "26.15.1"
-pnpm = "12.30.1"
+pnpm = "12.31.0"
 # vp (vite-plus) は web/package.json の devDependencies で管理する
 
 # web と api がお互いの URL を知るための変数。デーモンが export するポートから組み立てるので
